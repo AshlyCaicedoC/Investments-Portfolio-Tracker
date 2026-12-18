@@ -105,10 +105,12 @@ def delete_portfolio(name):
             raise PortfolioNotFound(
                 f"No portfolio with name '{name}' exists"
             )
+        transactions = transaction_storage.list_transactions_for_portfolio(session, portfolio)
+        positions, _ = calculate_positions(transactions)
 
-        if portfolio.transactions:
+        if positions:
             raise PortfolioNotEmptyError(
-                f"Cannot delete '{portfolio.name}' because it has transactions"
+                f"Cannot delete '{portfolio.name}' because it has positions, sell it first"
             )
 
         portfolio_storage.delete_portfolio(session, portfolio)

@@ -3,7 +3,7 @@ from sqlalchemy import URL, create_engine
 from decimal import Decimal
 
 from portfolio_tracker import database
-from portfolio_tracker.service import portfolio_service, transaction_service, asset_service
+from portfolio_tracker.service import portfolio_service, transaction_service, asset_service, cash_service
 from portfolio_tracker.errors.portfolio_errors import (
     DuplicatePortfolioError,
     PortfolioNotFound,
@@ -43,6 +43,14 @@ def test_empty_portfolio_can_be_deleted():
     portfolio_service.delete_portfolio("Growth")
     assert portfolio_service.view_all_portfolios() == []
 
+def test_portfolio_with_all_shares_sold_can_be_deleted(funded_portfolio):
+    transaction_service.buy("AAPL", Decimal("1"), Decimal("100"))
+    transaction_service.sell("AAPL", Decimal("1"), Decimal("120"))
+    cash_before = cash_service.get_cash_balance()
+    portfolio_service.delete_portfolio("Growth")
+    assert portfolio_service.view_all_portfolios() == []
+    assert len(transaction_service.list_transactions()) == 0
+    assert cash_service.get_cash_balance() == cash_before
 
 def test_deleting_unknown_portfolio_is_refused():
     portfolio_service.create_portfolio("Growth", "Tech stocks")
