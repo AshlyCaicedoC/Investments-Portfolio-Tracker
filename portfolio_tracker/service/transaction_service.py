@@ -1,6 +1,6 @@
 import logging
 from decimal import Decimal
-from portfolio_tracker.service.portfolio_service import view_selected_portfolio, calculate_positions
+from portfolio_tracker.service.portfolio_service import find_portfolio, calculate_positions
 from portfolio_tracker.models.transaction import Transaction
 
 from portfolio_tracker.service.asset_service import find_asset
@@ -30,8 +30,8 @@ def list_transactions():
     with transaction() as session:
         return transaction_storage.list_transactions(session)
 
-def buy(ticker, quantity):
-    portfolio = view_selected_portfolio()
+def buy(portfolio_name, ticker, quantity):
+    portfolio = find_portfolio(portfolio_name)
     asset = find_asset(ticker)
 
     quantity = Decimal(str(quantity))
@@ -57,8 +57,8 @@ def buy(ticker, quantity):
     return trade
 
 
-def sell(ticker, quantity):
-    portfolio = view_selected_portfolio()
+def sell(portfolio_name, ticker, quantity):
+    portfolio = find_portfolio(portfolio_name)
     asset = find_asset(ticker)
 
     quantity = Decimal(str(quantity))

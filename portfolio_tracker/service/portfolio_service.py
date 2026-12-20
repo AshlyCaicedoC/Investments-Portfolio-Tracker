@@ -9,8 +9,6 @@ from portfolio_tracker.service import price_service
 from portfolio_tracker.errors.price_errors import PriceUnavailableError
 
 
-selected_portfolio_id = None
-
 
 def create_portfolio(name, description):
     name = name.strip()
@@ -77,28 +75,7 @@ def view_all_portfolios():
 
     return portfolios
 
-
-def select_portfolio(name):
-    global selected_portfolio_id
-    portfolio = find_portfolio(name)
-    selected_portfolio_id= portfolio.id
-    return portfolio
-
-
-def view_selected_portfolio():
-    if selected_portfolio_id is None:
-        raise PortfolioNotFound("No portfolio has been selected")
-    with transaction() as session:
-        portfolio = portfolio_storage.find_portfolio_by_id(session, selected_portfolio_id)
-
-    # the selected portfolio could have been deleted since it was selected
-    if portfolio is None:
-        raise PortfolioNotFound("The selected portfolio no longer exists")
-
-    return portfolio
-
 def delete_portfolio(name):
-    global selected_portfolio_id
 
     name = name.strip().lower()
 
@@ -119,11 +96,8 @@ def delete_portfolio(name):
 
         portfolio_storage.delete_portfolio(session, portfolio)
 
-    if selected_portfolio_id == portfolio.id:
-        selected_portfolio_id = None
-
-def get_portfolio_summary():
-    portfolio = view_selected_portfolio()
+def get_portfolio_summary(portfolio_name):
+    portfolio = find_portfolio(portfolio_name)
     
     with transaction() as session:
         transactions = transaction_storage.list_transactions_for_portfolio(session, portfolio)
