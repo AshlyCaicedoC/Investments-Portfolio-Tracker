@@ -11,7 +11,7 @@ from portfolio_tracker.service.portfolio_service import (
     delete_portfolio
 )
 from portfolio_tracker.service.cash_service import deposit_cash, get_cash_balance
-from portfolio_tracker.service.price_service import set_price, get_price
+from portfolio_tracker.service.price_service import get_price
 from portfolio_tracker.service.transaction_service import buy, sell, list_transactions
 from portfolio_tracker.errors.base_error import PortfolioTrackerError
 from portfolio_tracker.service.asset_service import add_asset, find_asset, list_assets
@@ -29,12 +29,11 @@ MAIN MENU
 5) Delete Portfolio
 6) Add Asset
 7) Print Assets
-8) Set Current Asset Price
-9) Deposit Funds
-10) View Cash Balance
-11) Buy
-12) Sell
-13) View Transactions
+8) Deposit Funds
+9) View Cash Balance
+10) Buy
+11) Sell
+12) View Transactions
 0) Exit
 """
 # helper function: any time you want to inforce thata the input is a number you use this 
@@ -113,18 +112,16 @@ def deposit():
 def handle_buy():
     ticker = input("Ticker: ").strip()
     quantity = ask_number("Quantity: ")
-    price = ask_number("Purchase price: ")
-
-    buy(ticker, quantity, price)
+    
+    buy(ticker, quantity)
 
     console.print("[green]Buy transaction has been successfully completed![/green]") 
 
 def handle_sell():
     ticker = input("Ticker: ").strip()
     quantity = ask_number("Quantity: ")
-    price = ask_number("Selling price: ")
 
-    realized_gain = sell(ticker, quantity, price)
+    realized_gain = sell(ticker, quantity)
 
     console.print(
         f"[green]Sell transaction completed. "
@@ -165,10 +162,6 @@ def handle_delete_portfolio():
     name = input("Portfolio name to delete: ").strip()
     delete_portfolio(name)
     console.print("[green]Portfolio deleted successfully[/green]")
-
-def handle_set_price():
-    ticker = input("Ticker: ").strip()
-    price = ask_number("Current asset price: ")
 
     set_price(ticker, price)
 
@@ -239,16 +232,14 @@ def run():
             elif user_input == 7:
                 handle_print_assets()
             elif user_input == 8:
-                handle_set_price()
-            elif user_input == 9:
                 deposit()
-            elif user_input == 10:
+            elif user_input == 9:
                 handle_view_cash_balance()
-            elif user_input == 11:
+            elif user_input == 10:
                 handle_buy()
-            elif user_input == 12:
+            elif user_input == 11:
                 handle_sell()
-            elif user_input == 13:
+            elif user_input == 12:
                 handle_print_transactions()
             else:
                 console.print("[yellow]Invalid menu option.[/yellow]")
