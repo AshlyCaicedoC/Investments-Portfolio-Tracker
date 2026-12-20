@@ -16,7 +16,7 @@ BASE_URL= "https://www.alphavantage.co"
 TIMEOUT= 10 
 
 def fetch_prices(ticker):
-    api_key= os.getenv("ALPHA_VANATAGE_API_KEY")
+    api_key= os.getenv("ALPHA_VANTAGE_API_KEY")
     if not api_key:
         logger.error(" No Alpha Vantage API key configured; cannot fetch price for %s", ticker)
         raise PriceUnavailableError("Market prices are not available right now.")
@@ -24,7 +24,7 @@ def fetch_prices(ticker):
     params ={
         "function": "GLOBAL_QUOTE",
         "symbol": ticker,
-        "apikey": os.environ["ALPHA_VANTAGE_API_KEY"], 
+        "apikey": api_key, 
     }
 
     try:

@@ -14,7 +14,7 @@ from portfolio_tracker.service.cash_service import deposit_cash, get_cash_balanc
 from portfolio_tracker.service.price_service import get_price
 from portfolio_tracker.service.transaction_service import buy, sell, list_transactions
 from portfolio_tracker.errors.base_error import PortfolioTrackerError
-from portfolio_tracker.service.asset_service import add_asset, find_asset, list_assets
+from portfolio_tracker.service.asset_service import add_asset,find_asset,list_assets
 
 console = Console()
 
@@ -162,12 +162,6 @@ def handle_delete_portfolio():
     name = input("Portfolio name to delete: ").strip()
     delete_portfolio(name)
     console.print("[green]Portfolio deleted successfully[/green]")
-
-    set_price(ticker, price)
-
-    console.print(
-        f"[green]Current price for {ticker.upper()} successfully updated![/green]"
-    )
 
 # helper function: shows money with 2 decimals, or N/A when there is no value yet
 def format_money(value):
