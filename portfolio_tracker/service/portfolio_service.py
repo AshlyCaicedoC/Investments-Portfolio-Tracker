@@ -5,6 +5,10 @@ from portfolio_tracker.errors.portfolio_errors import DuplicatePortfolioError, P
 from portfolio_tracker.database import transaction
 from portfolio_tracker.storage import portfolio_storage, transaction_storage
 from portfolio_tracker.models.position import Position
+from portfolio_tracker.service import price_service
+from portfolio_tracker.errors.price_errors import PriceUnavailableError
+
+
 selected_portfolio_id = None
 
 
@@ -131,9 +135,13 @@ def get_portfolio_summary():
     total_unrealized_gain = Decimal("0")
 
     for position in positions.values():
-        current_price = get_price(position.ticker)
+        try:
+            current_price = price_service.get_price(position.ticker)
+        except PriceUnavailableError:
+            # the supplier had no price: show the position, but leave it out of the totals
+            current_price = None
 
-        # if the user has not set a price for this asset yet, we cannot value it
+        # no price could be fetched, so we cannot value this asset
         if current_price is None:
             market_value = None
             unrealized_gain = None
