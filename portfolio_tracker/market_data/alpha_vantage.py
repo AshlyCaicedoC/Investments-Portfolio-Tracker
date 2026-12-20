@@ -4,7 +4,7 @@ import logging
 from dotenv import load_dotenv
 from decimal import Decimal
 
-from portfolio_tracker.errors import PriceUnavailableError
+from portfolio_tracker.errors.price_errors import PriceUnavailableError
 
 
 logger = logging.getLogger(__name__)
