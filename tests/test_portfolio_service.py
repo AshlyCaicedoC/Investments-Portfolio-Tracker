@@ -52,6 +52,7 @@ def test_portfolio_with_all_shares_sold_can_be_deleted(funded_portfolio, set_pri
     portfolio_service.delete_portfolio("Growth")
     assert portfolio_service.view_all_portfolios() == []
     assert len(transaction_service.list_transactions()) == 0
+    assert cash_service.get_cash_balance() == cash_before
     
 
 def test_deleting_unknown_portfolio_is_refused():
