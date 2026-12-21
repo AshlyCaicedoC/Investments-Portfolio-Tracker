@@ -128,7 +128,7 @@ def handle_sell():
     ticker = input("Ticker: ").strip()
     quantity = ask_number("Quantity: ")
 
-    realized_gain = sell(selected_portfolio_name, ticker, quantity)
+    _, realized_gain = sell(selected_portfolio_name, ticker, quantity)
 
     console.print(
         f"[green]Sell transaction completed. "
