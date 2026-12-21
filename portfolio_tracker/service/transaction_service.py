@@ -85,8 +85,8 @@ def sell(portfolio_name, ticker, quantity):
         account = cash_storage.get_cash_account(session)
         account.balance = account.balance + sale_amount
 
-        add_transaction(session, portfolio, asset, "sell", quantity, price)
+        trade = add_transaction(session, portfolio, asset, "sell", quantity, price)
 
     logger.info("Sold %s %s at %s in '%s', realized %s",
                 quantity, asset.ticker, price, portfolio.name, realized_gain)
-    return realized_gain
+    return trade, realized_gain
