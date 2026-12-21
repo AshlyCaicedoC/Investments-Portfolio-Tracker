@@ -1,6 +1,7 @@
 import requests
 import os 
 import logging
+import time
 from dotenv import load_dotenv
 from decimal import Decimal,InvalidOperation
 
@@ -14,8 +15,17 @@ load_dotenv() # to get the secrets from .env file
 
 BASE_URL= "https://www.alphavantage.co"
 TIMEOUT= 10 
+CACHE_SECONDS = 300
+price_cache = {}
 
 def fetch_prices(ticker):
+    saved = price_cache.get(ticker)
+    if saved is not None:
+        price, fetched_at = saved
+        if time.monotonic() - fetched_at < CACHE_SECONDS:
+            logger.info("Using saved price for %s: %s", ticker, price)
+            return price
+        
     api_key= os.getenv("ALPHA_VANTAGE_API_KEY")
     if not api_key:
         logger.error(" No Alpha Vantage API key configured; cannot fetch price for %s", ticker)
@@ -70,4 +80,5 @@ def fetch_prices(ticker):
         raise PriceUnavailableError(f"The price for {ticker} could not be read.")
 
     logger.info("Fetched price for %s: %s", ticker, price)
+    price_cache[ticker] = (price, time.monotonic())
     return price

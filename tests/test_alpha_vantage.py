@@ -149,3 +149,69 @@ def test_failed_price_is_logged_without_the_api_key(supplier, caplog):
 
     assert "AAPL" in caplog.text
     assert FAKE_KEY not in caplog.text
+
+# price cache
+
+@pytest.fixture
+def counting_supplier(monkeypatch):
+    # like supplier, but it also counts how many times alpha vantage gets called
+    monkeypatch.setenv("ALPHA_VANTAGE_API_KEY", FAKE_KEY)
+    calls = []
+    answers = []
+
+    def fake_get(url, params, timeout):
+        calls.append(params["symbol"])
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(alpha_vantage.requests, "get", fake_get)
+    return calls, answers
+
+
+def test_price_fetched_a_moment_ago_is_not_fetched_again(counting_supplier):
+    calls, answers = counting_supplier
+    answers.append(FakeResponse(body=quote("100.0000")))
+
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("100.0000")
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("100.0000")
+    assert calls == ["AAPL"]
+
+
+def test_price_is_fetched_again_once_the_cache_time_has_passed(counting_supplier, monkeypatch):
+    calls, answers = counting_supplier
+    answers.append(FakeResponse(body=quote("100.0000")))
+    answers.append(FakeResponse(body=quote("110.0000")))
+
+    # we control the clock, so the test doesn't have to wait 5 minutes
+    now = [1000.0]
+    monkeypatch.setattr(alpha_vantage.time, "monotonic", lambda: now[0])
+
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("100.0000")
+    now[0] += alpha_vantage.CACHE_SECONDS
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("110.0000")
+    assert calls == ["AAPL", "AAPL"]
+
+
+def test_failed_fetch_is_not_cached(counting_supplier):
+    calls, answers = counting_supplier
+    answers.append(requests.Timeout())
+    answers.append(FakeResponse(body=quote("100.0000")))
+
+    with pytest.raises(PriceUnavailableError):
+        alpha_vantage.fetch_prices("AAPL")
+    # the next request tries alpha vantage again instead of remembering the failure
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("100.0000")
+    assert calls == ["AAPL", "AAPL"]
+
+
+def test_each_ticker_has_its_own_saved_price(counting_supplier):
+    calls, answers = counting_supplier
+    answers.append(FakeResponse(body=quote("100.0000")))
+    answers.append(FakeResponse(body=quote("400.0000")))
+
+    assert alpha_vantage.fetch_prices("AAPL") == Decimal("100.0000")
+    assert alpha_vantage.fetch_prices("MSFT") == Decimal("400.0000")
+    assert calls == ["AAPL", "MSFT"]
+

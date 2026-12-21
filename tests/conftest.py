@@ -8,7 +8,7 @@ from portfolio_tracker.service import portfolio_service, price_service, asset_se
 import portfolio_tracker.models
 from portfolio_tracker.errors.price_errors import PriceUnavailableError
 from portfolio_tracker.api import create_app
-
+from portfolio_tracker.market_data import alpha_vantage
 
 @pytest.fixture(autouse=True)
 def empty_db(monkeypatch):
@@ -22,7 +22,10 @@ def empty_db(monkeypatch):
         raise PriceUnavailableError(f"No price set for {ticker} in this test")
     
     monkeypatch.setattr(price_service, "get_price", no_price)
-
+    
+    # empty the price cache before every test so a saved price doesn't carry over to the next one
+    monkeypatch.setattr(alpha_vantage, "price_cache", {})
+    
     yield
     engine.dispose()
 
