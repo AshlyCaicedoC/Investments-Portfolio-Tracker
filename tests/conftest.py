@@ -7,7 +7,7 @@ from portfolio_tracker import database
 from portfolio_tracker.service import portfolio_service, price_service, asset_service, cash_service
 import portfolio_tracker.models
 from portfolio_tracker.errors.price_errors import PriceUnavailableError
-
+from portfolio_tracker.api import create_app
 
 
 @pytest.fixture(autouse=True)
@@ -43,3 +43,15 @@ def funded_portfolio():
     cash_service.deposit_cash(Decimal("10000"))
     portfolio_service.create_portfolio("Growth", "Tech stocks")
     asset_service.add_asset("AAPL", "Apple Inc.")
+
+@pytest.fixture
+def client():
+    app = create_app()
+    return app.test_client()
+
+@pytest.fixture
+def funded_api(client):
+    client.post("/account/deposits", json={"amount": "10000"})
+    client.post("/portfolios", json={"name": "Growth", "description": "Tech stocks"})
+    client.post("/assets", json={"ticker": "AAPL", "issuer": "Apple Inc."})
+    return client

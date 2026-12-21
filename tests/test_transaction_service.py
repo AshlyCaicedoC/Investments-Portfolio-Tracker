@@ -79,7 +79,7 @@ def test_sell_returns_gain(funded_portfolio,set_prices):
     set_prices({"AAPL": Decimal("100")})
     transaction_service.buy("Growth","AAPL", Decimal("10"))
     set_prices({"AAPL": Decimal("150")})
-    gain = transaction_service.sell("Growth","AAPL", Decimal("4"))
+    _, gain = transaction_service.sell("Growth","AAPL", Decimal("4"))
     assert gain == Decimal("200")
 
 
@@ -91,7 +91,7 @@ def test_sell_gain_uses_average_cost(funded_portfolio,set_prices):
     set_prices({"AAPL": Decimal("120")})
     transaction_service.buy("Growth","AAPL", Decimal("10"))
     set_prices({"AAPL": Decimal("150")})
-    gain = transaction_service.sell("Growth","AAPL", Decimal("5"))
+    _, gain = transaction_service.sell("Growth","AAPL", Decimal("5"))
     assert gain == Decimal("200")
 
 
