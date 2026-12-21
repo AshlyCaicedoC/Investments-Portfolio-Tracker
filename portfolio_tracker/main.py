@@ -1,20 +1,9 @@
 import logging
 
 from portfolio_tracker.cli import run
-
-LOG_FILE = "portfolio_tracker.log"
+from portfolio_tracker.logging_config import configure_logging
 
 logger = logging.getLogger(__name__)
-
-
-def configure_logging() -> None:
-    # Logs go to a file so the user's screen only shows what they need to see.
-    logging.basicConfig(
-        filename=LOG_FILE,
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        encoding="utf-8",
-    )
 
 def main ():
     configure_logging()

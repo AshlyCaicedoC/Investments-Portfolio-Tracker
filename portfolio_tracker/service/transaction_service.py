@@ -1,6 +1,6 @@
 import logging
 from decimal import Decimal
-from portfolio_tracker.service.portfolio_service import view_selected_portfolio, calculate_positions
+from portfolio_tracker.service.portfolio_service import find_portfolio, calculate_positions
 from portfolio_tracker.models.transaction import Transaction
 
 from portfolio_tracker.service.asset_service import find_asset
@@ -12,7 +12,8 @@ from portfolio_tracker.errors.transaction_errors import (
     InsufficientFundsError,
     InsufficientSharesError
 )
-
+from portfolio_tracker.market_data import alpha_vantage
+from portfolio_tracker.service import price_service
 logger = logging.getLogger(__name__)
 
 
@@ -29,18 +30,17 @@ def list_transactions():
     with transaction() as session:
         return transaction_storage.list_transactions(session)
 
-def buy(ticker, quantity, price):
-    portfolio = view_selected_portfolio()
+def buy(portfolio_name, ticker, quantity):
+    portfolio = find_portfolio(portfolio_name)
     asset = find_asset(ticker)
 
     quantity = Decimal(str(quantity))
-    price = Decimal(str(price))
 
     if quantity <= 0:
         raise InvalidQuantityError("Quantity must be greater than zero.")
-
-    if price <= 0:
-        raise InvalidTransactionPriceError("Purchase price must be greater than zero.")
+    
+    price = price_service.get_price(asset.ticker)
+   
 
     total_cost = quantity * price
 
@@ -57,39 +57,36 @@ def buy(ticker, quantity, price):
     return trade
 
 
-def sell(ticker, quantity, price):
-    portfolio = view_selected_portfolio()
+def sell(portfolio_name, ticker, quantity):
+    portfolio = find_portfolio(portfolio_name)
     asset = find_asset(ticker)
 
     quantity = Decimal(str(quantity))
-    price = Decimal(str(price))
-
+    
     if quantity <= 0:
         raise InvalidQuantityError("Quantity must be greater than zero.")
-
-    if price < 0:
-        raise InvalidTransactionPriceError("Selling price cannot be negative.")
     
     with transaction() as session:
         transactions = transaction_storage.list_transactions_for_portfolio(session, portfolio)
         positions, _ = calculate_positions(transactions)
 
         if asset.ticker not in positions:
-            raise InsufficientSharesError(f"You do not hold any shares of '{ticker}'.")
+            raise InsufficientSharesError(f"You do not hold any shares of '{asset.ticker}'.")
 
         position = positions[asset.ticker]
 
         if quantity > position.quantity:
             raise InsufficientSharesError("You cannot sell more shares than you own.")
 
+        price= price_service.get_price(asset.ticker)
         realized_gain = (price - position.average_cost) * quantity
         sale_amount = quantity * price
 
         account = cash_storage.get_cash_account(session)
         account.balance = account.balance + sale_amount
 
-        add_transaction(session, portfolio, asset, "sell", quantity, price)
+        trade = add_transaction(session, portfolio, asset, "sell", quantity, price)
 
     logger.info("Sold %s %s at %s in '%s', realized %s",
                 quantity, asset.ticker, price, portfolio.name, realized_gain)
-    return realized_gain
+    return trade, realized_gain

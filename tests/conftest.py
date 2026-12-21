@@ -6,7 +6,8 @@ from sqlalchemy import create_engine
 from portfolio_tracker import database
 from portfolio_tracker.service import portfolio_service, price_service, asset_service, cash_service
 import portfolio_tracker.models
-
+from portfolio_tracker.errors.price_errors import PriceUnavailableError
+from portfolio_tracker.api import create_app
 
 
 @pytest.fixture(autouse=True)
@@ -17,11 +18,10 @@ def empty_db(monkeypatch):
     # transaction() asks SessionLocal for every session, so point it at the test engine
     monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine, expire_on_commit=False))
 
-    # the selected portfolio and the current prices live in Python variables, not in the
-    # database, so a fresh database doesn't reset them; without these two lines a test
-    # could see the selection or prices left behind by an earlier test
-    monkeypatch.setattr(portfolio_service, "selected_portfolio_id", None)
-    monkeypatch.setattr(price_service, "prices", {})
+    def no_price(ticker):
+        raise PriceUnavailableError(f"No price set for {ticker} in this test")
+    
+    monkeypatch.setattr(price_service, "get_price", no_price)
 
     yield
     engine.dispose()
@@ -30,13 +30,28 @@ def empty_db(monkeypatch):
 def set_prices(monkeypatch):
     # replaces the price source with prices the test chooses
     def _set(fake_prices):
-         monkeypatch.setattr(portfolio_service, "get_price", lambda ticker: fake_prices.get(ticker))
+        def fake_get_price(ticker):
+            if ticker not in fake_prices:
+                raise PriceUnavailableError(f"No price for {ticker}")
+            return fake_prices[ticker]
+        monkeypatch.setattr(price_service, "get_price", fake_get_price)
     return _set
 
 @pytest.fixture
 def funded_portfolio():
-    # 10,000 in cash, a portfolio called Growth already selected, and AAPL added as an asset
+    # 10,000 in cash, a portfolio called Growth, and AAPL added as an asset
     cash_service.deposit_cash(Decimal("10000"))
     portfolio_service.create_portfolio("Growth", "Tech stocks")
-    portfolio_service.select_portfolio("Growth")
     asset_service.add_asset("AAPL", "Apple Inc.")
+
+@pytest.fixture
+def client():
+    app = create_app()
+    return app.test_client()
+
+@pytest.fixture
+def funded_api(client):
+    client.post("/account/deposits", json={"amount": "10000"})
+    client.post("/portfolios", json={"name": "Growth", "description": "Tech stocks"})
+    client.post("/assets", json={"ticker": "AAPL", "issuer": "Apple Inc."})
+    return client

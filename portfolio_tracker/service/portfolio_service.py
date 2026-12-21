@@ -5,7 +5,9 @@ from portfolio_tracker.errors.portfolio_errors import DuplicatePortfolioError, P
 from portfolio_tracker.database import transaction
 from portfolio_tracker.storage import portfolio_storage, transaction_storage
 from portfolio_tracker.models.position import Position
-selected_portfolio_id = None
+from portfolio_tracker.service import price_service
+from portfolio_tracker.errors.price_errors import PriceUnavailableError
+
 
 
 def create_portfolio(name, description):
@@ -73,28 +75,7 @@ def view_all_portfolios():
 
     return portfolios
 
-
-def select_portfolio(name):
-    global selected_portfolio_id
-    portfolio = find_portfolio(name)
-    selected_portfolio_id= portfolio.id
-    return portfolio
-
-
-def view_selected_portfolio():
-    if selected_portfolio_id is None:
-        raise PortfolioNotFound("No portfolio has been selected")
-    with transaction() as session:
-        portfolio = portfolio_storage.find_portfolio_by_id(session, selected_portfolio_id)
-
-    # the selected portfolio could have been deleted since it was selected
-    if portfolio is None:
-        raise PortfolioNotFound("The selected portfolio no longer exists")
-
-    return portfolio
-
 def delete_portfolio(name):
-    global selected_portfolio_id
 
     name = name.strip().lower()
 
@@ -105,19 +86,18 @@ def delete_portfolio(name):
             raise PortfolioNotFound(
                 f"No portfolio with name '{name}' exists"
             )
+        transactions = transaction_storage.list_transactions_for_portfolio(session, portfolio)
+        positions, _ = calculate_positions(transactions)
 
-        if portfolio.transactions:
+        if positions:
             raise PortfolioNotEmptyError(
-                f"Cannot delete '{portfolio.name}' because it has transactions"
+                f"Cannot delete '{portfolio.name}' because it has positions, sell it first"
             )
 
         portfolio_storage.delete_portfolio(session, portfolio)
 
-    if selected_portfolio_id == portfolio.id:
-        selected_portfolio_id = None
-
-def get_portfolio_summary():
-    portfolio = view_selected_portfolio()
+def get_portfolio_summary(portfolio_name):
+    portfolio = find_portfolio(portfolio_name)
     
     with transaction() as session:
         transactions = transaction_storage.list_transactions_for_portfolio(session, portfolio)
@@ -129,9 +109,13 @@ def get_portfolio_summary():
     total_unrealized_gain = Decimal("0")
 
     for position in positions.values():
-        current_price = get_price(position.ticker)
+        try:
+            current_price = price_service.get_price(position.ticker)
+        except PriceUnavailableError:
+            # the supplier had no price: show the position, but leave it out of the totals
+            current_price = None
 
-        # if the user has not set a price for this asset yet, we cannot value it
+        # no price could be fetched, so we cannot value this asset
         if current_price is None:
             market_value = None
             unrealized_gain = None

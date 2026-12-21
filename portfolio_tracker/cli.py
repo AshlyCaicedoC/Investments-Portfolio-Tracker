@@ -5,18 +5,19 @@ from decimal import Decimal, InvalidOperation
 from portfolio_tracker.service.portfolio_service import (
     create_portfolio,
     view_all_portfolios,
-    select_portfolio,
-    view_selected_portfolio,
+    find_portfolio,
     get_portfolio_summary,
     delete_portfolio
 )
 from portfolio_tracker.service.cash_service import deposit_cash, get_cash_balance
-from portfolio_tracker.service.price_service import set_price, get_price
+from portfolio_tracker.service.price_service import get_price
 from portfolio_tracker.service.transaction_service import buy, sell, list_transactions
 from portfolio_tracker.errors.base_error import PortfolioTrackerError
-from portfolio_tracker.service.asset_service import add_asset, find_asset, list_assets
+from portfolio_tracker.service.asset_service import add_asset,find_asset,list_assets
 
 console = Console()
+
+selected_portfolio_name = None
 
 MAIN_MENU = """
 ==== 
@@ -29,12 +30,11 @@ MAIN MENU
 5) Delete Portfolio
 6) Add Asset
 7) Print Assets
-8) Set Current Asset Price
-9) Deposit Funds
-10) View Cash Balance
-11) Buy
-12) Sell
-13) View Transactions
+8) Deposit Funds
+9) View Cash Balance
+10) Buy
+11) Sell
+12) View Transactions
 0) Exit
 """
 # helper function: any time you want to inforce thata the input is a number you use this 
@@ -62,11 +62,11 @@ def handle_create_porfolio():
     console.print(f"[green]Portfolio '{name}' created successfully![/green]")
 
 def handle_select_portfolio():
+    global selected_portfolio_name
     name = input("Portfolio name: ").strip()
-    portfolio = select_portfolio(name)
-
-    console.print(
-        f"[green]Selected portfolio: {portfolio.name}[/green]")
+    portfolio = find_portfolio(name)
+    selected_portfolio_name = portfolio.name
+    console.print(f"[green]Selected portfolio: {portfolio.name}[/green]")
 
 def handle_print_portfolios():
     portfolios = view_all_portfolios()
@@ -111,20 +111,24 @@ def deposit():
     console.print(f"[green]Deposited ${amount:,.2f}. New balance: ${get_cash_balance():,.2f}[/green]")
 
 def handle_buy():
+    if selected_portfolio_name is None:
+        console.print("[yellow]Select a portfolio first.[/yellow]")
+        return
     ticker = input("Ticker: ").strip()
     quantity = ask_number("Quantity: ")
-    price = ask_number("Purchase price: ")
-
-    buy(ticker, quantity, price)
+    
+    buy(selected_portfolio_name, ticker, quantity)
 
     console.print("[green]Buy transaction has been successfully completed![/green]") 
 
 def handle_sell():
+    if selected_portfolio_name is None:
+            console.print("[yellow]Select a portfolio first.[/yellow]")
+            return
     ticker = input("Ticker: ").strip()
     quantity = ask_number("Quantity: ")
-    price = ask_number("Selling price: ")
 
-    realized_gain = sell(ticker, quantity, price)
+    _, realized_gain = sell(selected_portfolio_name, ticker, quantity)
 
     console.print(
         f"[green]Sell transaction completed. "
@@ -162,19 +166,12 @@ def handle_view_cash_balance():
     console.print(f"Available cash: {format_money(balance)}")
 
 def handle_delete_portfolio():
+    global selected_portfolio_name
     name = input("Portfolio name to delete: ").strip()
     delete_portfolio(name)
+    if selected_portfolio_name is not None and selected_portfolio_name.lower() == name.lower():
+        selected_portfolio_name = None
     console.print("[green]Portfolio deleted successfully[/green]")
-
-def handle_set_price():
-    ticker = input("Ticker: ").strip()
-    price = ask_number("Current asset price: ")
-
-    set_price(ticker, price)
-
-    console.print(
-        f"[green]Current price for {ticker.upper()} successfully updated![/green]"
-    )
 
 # helper function: shows money with 2 decimals, or N/A when there is no value yet
 def format_money(value):
@@ -183,7 +180,10 @@ def format_money(value):
     return f"${value:,.2f}"
 
 def handle_view_selected_portfolio():
-    summary = get_portfolio_summary()
+    if selected_portfolio_name is None:
+        console.print("[yellow]Select a portfolio first.[/yellow]")
+        return
+    summary = get_portfolio_summary(selected_portfolio_name)
     portfolio = summary["portfolio"]
 
     console.print(f"\n[bold cyan]Portfolio: {portfolio.name}[/bold cyan]")
@@ -239,16 +239,14 @@ def run():
             elif user_input == 7:
                 handle_print_assets()
             elif user_input == 8:
-                handle_set_price()
-            elif user_input == 9:
                 deposit()
-            elif user_input == 10:
+            elif user_input == 9:
                 handle_view_cash_balance()
-            elif user_input == 11:
+            elif user_input == 10:
                 handle_buy()
-            elif user_input == 12:
+            elif user_input == 11:
                 handle_sell()
-            elif user_input == 13:
+            elif user_input == 12:
                 handle_print_transactions()
             else:
                 console.print("[yellow]Invalid menu option.[/yellow]")
