@@ -28,7 +28,8 @@ def main():
               "Check that MySQL is running and that your .env settings are right. "
               "Details are in the log file.")
         sys.exit(1)
-
+        
+    database.init_db()
     logger.info("Apiserver starting")
     app = create_app()
     # debug stays off: it would show tracebacks to clients
